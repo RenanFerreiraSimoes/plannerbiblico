@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Search, Trash2 } from 'lucide-react'
 import { useColecao, ms } from '../lib/useColecao'
-import { PLANO, LIVROS } from '../lib/plano'
+import { LIVROS } from '../lib/plano'
+
 
 interface Favorito {
   tipo: 'versiculo' | 'capitulo' | 'dia'
@@ -15,16 +16,33 @@ interface Favorito {
   criadoEm?: unknown
 }
 
+
 const CORES: Record<string, string> = {
-  rosa: '#f9dde2', ouro: '#f3e5c3', verde: '#dcead8', azul: '#dbe4f2',
+  rosa: '#f9dde2', ouro: '#f3e5c3', amarelo: '#fdf0c4', verde: '#dcead8', azul: '#dbe4f2',
 }
 
+
 const TIPOS = [['', 'Todos'], ['versiculo', 'Versículos'], ['capitulo', 'Capítulos'], ['dia', 'Devocionais']] as const
+
+
+// versículos e capítulos abrem na tela da Bíblia; devocionais abrem o dia do plano
+function destino(f: Favorito) {
+  if (f.tipo === 'dia') return `/dia/${f.ref.split(' ')[1]}`
+  const m = f.ref.match(/^(\S+)\s+(\d+)(?::(\d+)(?:\s*-\s*(\d+))?)?/)
+  const idx = m ? LIVROS.findIndex(l => l.abrev === m[1]) : -1
+  if (!m || idx < 0) return '/biblia'
+  const p = new URLSearchParams({ l: String(idx), c: m[2] })
+  if (m[3]) p.set('v', m[3])
+  if (m[4]) p.set('f', m[4])
+  return `/biblia?${p.toString()}`
+}
+
 
 export default function Favoritos() {
   const { itens, excluir } = useColecao<Favorito>('favoritos')
   const [busca, setBusca] = useState('')
   const [tipo, setTipo] = useState('')
+
 
   const lista = useMemo(() => {
     const q = busca.trim().toLowerCase()
@@ -34,24 +52,17 @@ export default function Favoritos() {
       .sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm))
   }, [itens, busca, tipo])
 
-  const destino = (f: Favorito) => {
-    if (f.tipo === 'dia') return `/dia/${f.ref.split(' ')[1]}`
-    // f.ref vem como "Gn 1" ou "Gn 1:1"; o capítulo basta para encontrar o dia
-    const cap = Number(f.ref.split(' ')[1].split(':')[0])
-    // procura o primeiro dia do plano que cobre esse capítulo desse livro
-    // (o ref usa a abreviação, então localizamos o índice do livro)
-    const ab = f.ref.split(' ')[0]
-    return `/dia/${diaDoLivro(ab, cap)}`
-  }
 
   return (
     <div className="space-y-6">
       <h1 className="titulo">Meus favoritos</h1>
 
+
       <div className="relative">
         <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-tinta/40" />
         <input className="campo pl-11" placeholder="Pesquisar nos favoritos…" value={busca} onChange={e => setBusca(e.target.value)} />
       </div>
+
 
       <div className="flex flex-wrap gap-2">
         {TIPOS.map(([id, nome]) => (
@@ -62,12 +73,14 @@ export default function Favoritos() {
         ))}
       </div>
 
+
       {itens === null && <p className="text-tinta/50">Carregando…</p>}
       {itens !== null && lista.length === 0 && (
         <div className="card text-center text-tinta/70">
-          Toque em um versículo ou no botão "Favoritar este devocional" para guardar aqui.
+          Na tela da Bíblia, toque em um versículo e depois em “Favoritar”. Nos devocionais, use o botão “Favoritar este devocional”.
         </div>
       )}
+
 
       {lista.map(f => (
         <article key={f.id} className="card space-y-2">
@@ -87,16 +100,11 @@ export default function Favoritos() {
             </p>
           )}
           {f.comentario && <p className="text-sm text-tinta/70">✎ {f.comentario}</p>}
-          <Link to={destino(f)} className="inline-block text-xs text-ouro underline">Abrir leitura</Link>
+          <Link to={destino(f)} className="inline-block text-xs text-ouro underline">
+            {f.tipo === 'dia' ? 'Abrir devocional' : 'Abrir na Bíblia'}
+          </Link>
         </article>
       ))}
     </div>
   )
-}
-
-// encontra o primeiro dia do plano que cobre livro/capítulo
-function diaDoLivro(abrev: string, cap: number) {
-  const idx = LIVROS.findIndex(l => l.abrev === abrev)
-  const dia = PLANO.find(d => d.livroIdx === idx && cap >= d.capIni && cap <= d.capFim)
-  return dia?.dia ?? 1
 }

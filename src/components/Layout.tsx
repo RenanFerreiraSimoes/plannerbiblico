@@ -1,14 +1,17 @@
 import { Link, Outlet, useLocation, useParams } from 'react-router-dom'
-import { Home, BookOpen, ListChecks, Mail, Settings, Pencil, Heart, Menu, Send, CalendarDays, Star, Footprints, Library } from 'lucide-react'
+import { Home, BookOpen, BookMarked, ListChecks, Mail, Settings, Pencil, Heart, Menu, Send, CalendarDays, Star, Footprints, Library } from 'lucide-react'
 import { Ramo } from './Ramo'
 import { useAuth } from '../lib/AuthContext'
 import { numeroDiaHoje } from '../pages/Hoje'
 
+
 type Item = { to: string; rotulo: string; Icone: typeof Home }
+
 
 const desktop: Item[] = [
   { to: '/', rotulo: 'Início', Icone: Home },
   { to: '/hoje', rotulo: 'Devocional de hoje', Icone: BookOpen },
+  { to: '/biblia', rotulo: 'Bíblia', Icone: BookMarked },
   { to: '/plano', rotulo: 'Plano de 365 dias', Icone: ListChecks },
   { to: '/calendario', rotulo: 'Calendário', Icone: CalendarDays },
   { to: '/biblioteca', rotulo: 'Biblioteca', Icone: Library },
@@ -20,7 +23,9 @@ const desktop: Item[] = [
   { to: '/config', rotulo: 'Ajustes', Icone: Settings },
 ]
 
+
 const itemAdmin: Item = { to: '/admin', rotulo: 'Escrever cartas', Icone: Send }
+
 
 const mobile: Item[] = [
   { to: '/', rotulo: 'Início', Icone: Home },
@@ -30,7 +35,9 @@ const mobile: Item[] = [
   { to: '/mais', rotulo: 'Mais', Icone: Menu },
 ]
 
-const DENTRO_DE_MAIS = ['/mais', '/plano', '/calendario', '/biblioteca', '/favoritos', '/jornada', '/cartas', '/config', '/admin']
+
+const DENTRO_DE_MAIS = ['/mais', '/biblia', '/plano', '/calendario', '/biblioteca', '/favoritos', '/jornada', '/cartas', '/config', '/admin']
+
 
 function ativo(to: string, p: string, diaAtual: number, diaAberto: number | null) {
   if (to === '/') return p === '/'
@@ -40,15 +47,18 @@ function ativo(to: string, p: string, diaAtual: number, diaAberto: number | null
   return p.startsWith(to)
 }
 
+
 export default function Layout() {
   const { pathname } = useLocation()
   const { n } = useParams() // existe em /dia/:n; nas outras rotas, fica undefined
   const { admin, perfil } = useAuth()
 
+
   const diaAberto = pathname.startsWith('/dia') ? Number(n) : null
   const diaAtual = perfil ? numeroDiaHoje(perfil.inicio) : 0
   // "Escrever cartas" entra sempre antes do último item (Ajustes)
   const menuDesktop = admin ? [...desktop.slice(0, -1), itemAdmin, ...desktop.slice(-1)] : desktop
+
 
   return (
     <div className="min-h-screen">
@@ -67,11 +77,13 @@ export default function Layout() {
         </nav>
       </aside>
 
+
       <div className="md:pl-64">
         <main className="fade-in mx-auto max-w-3xl px-5 pb-28 pt-8 md:px-10 md:pb-12">
           <Outlet />
         </main>
       </div>
+
 
       {/* menu inferior (celular) */}
       <nav className="fixed inset-x-0 bottom-0 z-10 flex justify-around border-t border-blush-100 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">

@@ -8,6 +8,7 @@ import Dia from './pages/Dia'
 import Plano from './pages/Plano'
 import Calendario from './pages/Calendario'
 import Biblioteca from './pages/Biblioteca'
+import Biblia from './pages/Biblia'
 import Diario from './pages/Diario'
 import Oracoes from './pages/Oracoes'
 import Favoritos from './pages/Favoritos'
@@ -16,6 +17,7 @@ import Cartas from './pages/Cartas'
 import Config from './pages/Config'
 import Mais from './pages/Mais'
 import Admin from './pages/Admin'
+
 
 function Rotas() {
   const { user, carregando } = useAuth()
@@ -29,6 +31,7 @@ function Rotas() {
         <Route path="dia/:n" element={<Dia />} />
         <Route path="plano" element={<Plano />} />
         <Route path="calendario" element={<Calendario />} />
+        <Route path="biblia" element={<Biblia />} />
         <Route path="biblioteca" element={<Biblioteca />} />
         <Route path="diario" element={<Diario />} />
         <Route path="oracoes" element={<Oracoes />} />
@@ -43,6 +46,7 @@ function Rotas() {
     </Routes>
   )
 }
+
 
 export default function App() {
   return (

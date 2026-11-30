@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { serverTimestamp } from 'firebase/firestore'
 import { Plus, Search, Trash2 } from 'lucide-react'
 import { useColecao, ms } from '../lib/useColecao'
 import { NOTA_CATEGORIAS } from '../lib/categorias'
 import { PLANO, rotulo } from '../lib/plano'
+
 
 interface Nota {
   titulo?: string
@@ -15,19 +16,43 @@ interface Nota {
   criadoEm?: unknown
 }
 
+
 interface Editando { id?: string; titulo: string; texto: string; categoria: string; dia?: number }
 
+
 const PADRAO = NOTA_CATEGORIAS[0]
+
 
 const formatar = (t: number) =>
   t ? new Date(t).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' }) : ''
 
+
 export default function Diario() {
   const { itens, erro, adicionar, atualizar, excluir } = useColecao<Nota>('notas')
+  const location = useLocation()
+  const navigate = useNavigate()
   const [busca, setBusca] = useState('')
   const [filtro, setFiltro] = useState('')
-  const [ed, setEd] = useState<Editando | null>(null)
   const [erroForm, setErroForm] = useState('')
+
+
+  // vindo da tela da Bíblia ("Anotar"): já abre uma anotação nova com o versículo
+  const inicial = location.state as { titulo?: string; texto?: string; categoria?: string } | null
+  const [ed, setEd] = useState<Editando | null>(() =>
+    inicial?.texto
+      ? {
+          titulo: inicial.titulo ?? '',
+          texto: inicial.texto,
+          categoria: inicial.categoria && NOTA_CATEGORIAS.includes(inicial.categoria) ? inicial.categoria : PADRAO,
+        }
+      : null)
+
+
+  // limpa o "recado" da navegação, para não reabrir a anotação ao recarregar a página
+  useEffect(() => {
+    if (inicial) navigate(location.pathname, { replace: true, state: null })
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
 
   const lista = useMemo(() => {
     const q = busca.trim().toLowerCase()
@@ -38,15 +63,18 @@ export default function Diario() {
       .sort((a, b) => ms(b.atualizadoEm ?? b.criadoEm) - ms(a.atualizadoEm ?? a.criadoEm))
   }, [itens, busca, filtro])
 
+
   function novo() {
     setErroForm('')
     setEd({ titulo: '', texto: '', categoria: PADRAO })
   }
 
+
   function editar(n: Nota & { id: string }) {
     setErroForm('')
     setEd({ id: n.id, titulo: n.titulo ?? '', texto: n.texto ?? '', categoria: n.categoria ?? PADRAO, dia: n.dia })
   }
+
 
   function salvar() {
     if (!ed) return
@@ -62,6 +90,7 @@ export default function Diario() {
     setEd(null)
   }
 
+
   function apagar() {
     if (!ed?.id) return
     if (confirm('Excluir esta anotação? Não dá para desfazer.')) {
@@ -70,6 +99,7 @@ export default function Diario() {
     }
   }
 
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between gap-3">
@@ -77,12 +107,14 @@ export default function Diario() {
         {!ed && <button className="btn" onClick={novo}><Plus size={16} /> Nova</button>}
       </div>
 
+
       {erro && <p className="text-sm text-red-500">{erro}</p>}
+
 
       {ed && (
         <div className="card space-y-3">
           <h2 className="font-display text-2xl text-blush-600">{ed.id ? 'Editar anotação' : 'Nova anotação'}</h2>
-          {ed.dia && (
+          {ed.dia && PLANO[ed.dia - 1] && (
             <p className="text-xs text-tinta/60">Vinculada ao dia {ed.dia} · {rotulo(PLANO[ed.dia - 1])}</p>
           )}
           <select className="campo" value={ed.categoria} onChange={e => setEd({ ...ed, categoria: e.target.value })}>
@@ -105,6 +137,7 @@ export default function Diario() {
         </div>
       )}
 
+
       {!ed && (
         <>
           <div className="relative">
@@ -112,6 +145,7 @@ export default function Diario() {
             <input className="campo pl-11" placeholder="Pesquisar nas minhas anotações…" value={busca}
               onChange={e => setBusca(e.target.value)} />
           </div>
+
 
           <div className="flex flex-wrap gap-2">
             {['', ...NOTA_CATEGORIAS].map(c => (
@@ -123,7 +157,9 @@ export default function Diario() {
             ))}
           </div>
 
+
           {itens === null && <p className="text-tinta/50">Carregando…</p>}
+
 
           {itens !== null && lista.length === 0 && (
             <div className="card text-center text-tinta/70">
@@ -132,6 +168,7 @@ export default function Diario() {
                 : 'Nenhuma anotação encontrada.'}
             </div>
           )}
+
 
           {lista.map(n => (
             <article key={n.id} className="card cursor-pointer transition hover:bg-blush-50" onClick={() => editar(n)}>
