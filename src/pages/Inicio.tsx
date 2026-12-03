@@ -8,6 +8,7 @@ import { dataLonga, hojeISO, diffDias } from '../lib/datas'
 import { Ramo } from '../components/Ramo'
 import CartaDeHoje from '../components/CartaDeHoje'
 import Reencontro from '../components/Reencontro'
+import ContinuarBiblia from '../components/ContinuarBiblia'
 import Avatar from '../components/Avatar'
 
 
@@ -97,6 +98,9 @@ export default function Inicio() {
           <Link to={`/dia/${proximo.dia}`} className="btn mt-3">Continuar minha leitura</Link>
         </div>
       </div>
+
+
+      <ContinuarBiblia />
     </div>
   )
 }

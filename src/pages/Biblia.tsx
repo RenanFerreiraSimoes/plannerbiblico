@@ -1,11 +1,12 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Copy, Image as Imagem, Pencil, Search, Share2, Star, X } from 'lucide-react'
+import { Bookmark, ChevronLeft, ChevronRight, Copy, Image as Imagem, Pencil, Search, Share2, Star, X } from 'lucide-react'
 import { LIVROS } from '../lib/plano'
 import { bibliaCompleta, textoCapitulo, traducaoEfetiva } from '../lib/biblia'
 import { useAuth } from '../lib/AuthContext'
 import { useColecao } from '../lib/useColecao'
+import { useMarcador } from '../lib/useMarcador'
 import CartaoVersiculo from '../components/CartaoVersiculo'
 
 
@@ -156,6 +157,10 @@ export default function Biblia() {
 
   const marc = useColecao<Marcacao>('marcacoes')
   const favs = useColecao<Fav>('favoritos')
+  const { marcador, salvar: salvarMarcador, remover: removerMarcador } = useMarcador()
+
+
+  const marcadorNoCapitulo = !!marcador && marcador.l === livro && marcador.c === cap
 
 
   const doCapitulo = useMemo(() => {
@@ -306,6 +311,29 @@ export default function Biblia() {
   }
 
 
+  /* marcador de leitura */
+  const falhaMarcador = () => setAviso('Não foi possível salvar o marcador.')
+
+
+  function marcarCapitulo() {
+    if (marcadorNoCapitulo) {
+      removerMarcador().catch(falhaMarcador)
+      setAviso('Marcador retirado.')
+    } else {
+      salvarMarcador({ l: livro, c: cap }).catch(falhaMarcador)
+      setAviso(`Marcador em ${LIVROS[livro].nome} ${cap} 🔖`)
+    }
+  }
+
+
+  function pareiAqui() {
+    const v = Math.min(...sel)
+    salvarMarcador({ l: livro, c: cap, v }).catch(falhaMarcador)
+    setAviso(`Marcador em ${LIVROS[livro].nome} ${cap}:${v} 🔖`)
+    setSel(new Set())
+  }
+
+
   /* pesquisa */
   const [q, setQ] = useState('')
   const dq = useDeferredValue(q)
@@ -401,6 +429,18 @@ export default function Biblia() {
           </div>
 
 
+          {marcador && !marcadorNoCapitulo && (
+            <button type="button" onClick={() => irPara(marcador.l, marcador.c, marcador.v)}
+              className="flex w-full items-center gap-2 rounded-2xl bg-blush-50 px-4 py-2.5 text-left text-sm text-blush-600 transition hover:bg-blush-100">
+              <Bookmark size={16} className="shrink-0 fill-blush-500 text-blush-500" />
+              <span className="min-w-0 flex-1">
+                Seu marcador está em <strong>{LIVROS[marcador.l].nome} {marcador.c}{marcador.v ? `:${marcador.v}` : ''}</strong>
+              </span>
+              <span className="shrink-0 font-medium">Ir →</span>
+            </button>
+          )}
+
+
           <div className="flex items-center justify-between gap-2">
             <button disabled={!anterior} onClick={() => anterior && irPara(anterior[0], anterior[1])}
               className="flex items-center gap-1 rounded-2xl bg-white/70 px-3 py-2 text-sm text-tinta/70 transition hover:bg-blush-50 disabled:opacity-30">
@@ -418,7 +458,15 @@ export default function Biblia() {
 
 
           <div className="card">
-            <h2 className="font-display text-3xl text-blush-600">{LIVROS[livro].nome} {cap}</h2>
+            <div className="flex items-start justify-between gap-2">
+              <h2 className="font-display text-3xl text-blush-600">{LIVROS[livro].nome} {cap}</h2>
+              <button type="button" onClick={marcarCapitulo}
+                aria-label={marcadorNoCapitulo ? 'Tirar marcador' : 'Colocar marcador neste capítulo'}
+                title={marcadorNoCapitulo ? 'Tirar marcador' : 'Colocar marcador neste capítulo'}
+                className="rounded-full p-1.5 transition hover:bg-blush-50">
+                <Bookmark size={24} className={marcadorNoCapitulo ? 'fill-blush-500 text-blush-500' : 'text-tinta/40'} />
+              </button>
+            </div>
             {erro && <p className="mt-4 text-sm text-red-600">{erro}</p>}
             {!erro && !versos && <p className="mt-4 text-sm text-tinta/60">Carregando…</p>}
             {versos && (
@@ -427,18 +475,20 @@ export default function Biblia() {
                   const n = i + 1
                   const cor = CORES.find(c => c.id === doCapitulo[n]?.cor)
                   const alvo = pisca && vDest > 0 && n >= vDest && n <= vFim
+                  const temMarcador = marcadorNoCapitulo && marcador?.v === n
                   return (
                     <p key={n} id={`v${n}`} onClick={() => alternar(n)}
                       className={`cursor-pointer rounded-xl px-2 py-1 leading-relaxed transition ${cor?.fundo ?? ''} ${sel.has(n) ? 'ring-2 ring-ouro' : ''} ${alvo ? 'ring-2 ring-blush-500' : ''}`}>
                       <sup className="mr-1 text-[0.6em] font-semibold text-ouro">{n}</sup>{t}
                       {favVersos.has(n) && <Star size={12} className="ml-1 inline fill-ouro text-ouro" aria-label="Favorito" />}
+                      {temMarcador && <Bookmark size={14} className="ml-1 inline fill-blush-500 text-blush-500" aria-label="Marcador" />}
                     </p>
                   )
                 })}
               </div>
             )}
           </div>
-          {versos && <p className="text-center text-xs text-tinta/50">Toque nos versículos para marcar, favoritar, anotar ou compartilhar.</p>}
+          {versos && <p className="text-center text-xs text-tinta/50">Toque nos versículos para marcar, favoritar, anotar ou compartilhar. Use a fitinha 🔖 para guardar onde parou.</p>}
           {sel.size > 0 && <div className="h-44" />}
         </>
       )}
@@ -525,6 +575,7 @@ export default function Biblia() {
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <button onClick={favoritar} className="flex items-center gap-1 rounded-xl bg-blush-100 px-3 py-2 text-xs text-blush-600"><Star size={14} /> Favoritar</button>
             <button onClick={anotar} className="flex items-center gap-1 rounded-xl bg-blush-100 px-3 py-2 text-xs text-blush-600"><Pencil size={14} /> Anotar</button>
+            <button onClick={pareiAqui} className="flex items-center gap-1 rounded-xl bg-blush-100 px-3 py-2 text-xs text-blush-600"><Bookmark size={14} /> Parei aqui</button>
             <button onClick={criarCartao} className="flex items-center gap-1 rounded-xl bg-blush-100 px-3 py-2 text-xs text-blush-600"><Imagem size={14} /> Imagem</button>
             <button onClick={copiar} className="flex items-center gap-1 rounded-xl bg-blush-100 px-3 py-2 text-xs text-blush-600"><Copy size={14} /> Copiar</button>
             <button onClick={compartilhar} className="flex items-center gap-1 rounded-xl bg-blush-100 px-3 py-2 text-xs text-blush-600"><Share2 size={14} /> Enviar</button>
