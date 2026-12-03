@@ -1,11 +1,12 @@
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Copy, Pencil, Search, Share2, Star, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Copy, Image as Imagem, Pencil, Search, Share2, Star, X } from 'lucide-react'
 import { LIVROS } from '../lib/plano'
 import { bibliaCompleta, textoCapitulo, traducaoEfetiva } from '../lib/biblia'
 import { useAuth } from '../lib/AuthContext'
 import { useColecao } from '../lib/useColecao'
+import CartaoVersiculo from '../components/CartaoVersiculo'
 
 
 /* ---------- utilitários ---------- */
@@ -146,6 +147,7 @@ export default function Biblia() {
   const [sel, setSel] = useState<Set<number>>(new Set())
   const [aviso, setAviso] = useState('')
   const [pisca, setPisca] = useState(true)
+  const [cartao, setCartao] = useState<{ texto: string; referencia: string } | null>(null)
   const [tam, setTam] = useState(() => {
     const n = Number(localStorage.getItem('biblia-fonte'))
     return n >= 0 && n < TAMANHOS.length && localStorage.getItem('biblia-fonte') !== null ? n : 1
@@ -291,6 +293,16 @@ export default function Biblia() {
         categoria: 'Versículos que falaram comigo',
       },
     })
+  }
+
+
+  function criarCartao() {
+    const vs = [...sel].sort((a, b) => a - b)
+    setCartao({
+      texto: vs.map(v => versos?.[v - 1] ?? '').join(' '),
+      referencia: `${LIVROS[livro].nome} ${cap}:${faixas(vs)} · ${trad.toUpperCase()}`,
+    })
+    setSel(new Set())
   }
 
 
@@ -513,6 +525,7 @@ export default function Biblia() {
           <div className="mt-2 flex flex-wrap items-center gap-2">
             <button onClick={favoritar} className="flex items-center gap-1 rounded-xl bg-blush-100 px-3 py-2 text-xs text-blush-600"><Star size={14} /> Favoritar</button>
             <button onClick={anotar} className="flex items-center gap-1 rounded-xl bg-blush-100 px-3 py-2 text-xs text-blush-600"><Pencil size={14} /> Anotar</button>
+            <button onClick={criarCartao} className="flex items-center gap-1 rounded-xl bg-blush-100 px-3 py-2 text-xs text-blush-600"><Imagem size={14} /> Imagem</button>
             <button onClick={copiar} className="flex items-center gap-1 rounded-xl bg-blush-100 px-3 py-2 text-xs text-blush-600"><Copy size={14} /> Copiar</button>
             <button onClick={compartilhar} className="flex items-center gap-1 rounded-xl bg-blush-100 px-3 py-2 text-xs text-blush-600"><Share2 size={14} /> Enviar</button>
           </div>
@@ -525,6 +538,9 @@ export default function Biblia() {
         <div className="fixed inset-x-0 top-6 z-30 mx-auto w-fit rounded-full bg-tinta px-5 py-2 text-sm text-white shadow-lg">{aviso}</div>,
         document.body,
       )}
+
+
+      {cartao && <CartaoVersiculo texto={cartao.texto} referencia={cartao.referencia} onFechar={() => setCartao(null)} />}
     </div>
   )
 }
