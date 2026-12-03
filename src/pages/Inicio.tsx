@@ -7,13 +7,16 @@ import { textoVersiculo, traducaoEfetiva } from '../lib/biblia'
 import { dataLonga, hojeISO, diffDias } from '../lib/datas'
 import { Ramo } from '../components/Ramo'
 import CartaDeHoje from '../components/CartaDeHoje'
+import Reencontro from '../components/Reencontro'
 import Avatar from '../components/Avatar'
+
 
 // [livro, capítulo, versículo]
 const VERSICULOS: [string, number, number][] = [
   ['Jr', 29, 11], ['Sl', 23, 1], ['Is', 41, 10], ['Pv', 3, 5], ['Js', 1, 9], ['Sl', 119, 105],
   ['Rm', 8, 28], ['Mt', 11, 28], ['Sl', 46, 1], ['Lm', 3, 22], ['1Pe', 5, 7], ['Fp', 4, 13],
 ]
+
 
 function VersiculoDoDia({ traducao }: { traducao: string }) {
   const [texto, setTexto] = useState('')
@@ -30,6 +33,7 @@ function VersiculoDoDia({ traducao }: { traducao: string }) {
   )
 }
 
+
 export default function Inicio() {
   const { perfil } = useAuth()
   const { feitos, pronto } = useProgresso()
@@ -37,6 +41,7 @@ export default function Inicio() {
   const proximo = PLANO.find(d => !feitos.has(d.dia)) ?? PLANO[TOTAL_DIAS - 1]
   const capsLidos = [...feitos.keys()].reduce((s, d) => s + qtdCaps(PLANO[d - 1]), 0)
   const pct = Math.round((capsLidos / TOTAL_CAPS) * 100)
+
 
   return (
     <div className="space-y-6">
@@ -49,13 +54,19 @@ export default function Inicio() {
         </div>
       </header>
 
+
       <div className="card text-center">
         <p className="font-display text-xl italic text-tinta/80">
           Para a Sabrina, que este ano seja de muita intimidade com Deus. Mesmo de longe, estou orando por você. 🤍
         </p>
       </div>
 
+
+      <Reencontro />
+
+
       <CartaDeHoje />
+
 
       <div className="card bg-gradient-to-br from-blush-100 to-nude/60 text-center">
         <p className="font-display text-2xl italic leading-snug text-blush-600">
@@ -63,7 +74,9 @@ export default function Inicio() {
         </p>
       </div>
 
+
       <VersiculoDoDia traducao={traducaoEfetiva(perfil!.traducao)} />
+
 
       <div className="card">
         <div className="flex items-end justify-between">
@@ -87,6 +100,7 @@ export default function Inicio() {
     </div>
   )
 }
+
 
 const Num = ({ valor, rotulo }: { valor: number | string; rotulo: string }) => (
   <div><p className="font-display text-4xl text-blush-600">{valor}</p><p className="text-xs text-tinta/60">{rotulo}</p></div>

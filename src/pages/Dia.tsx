@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore'
-import { Check, ChevronLeft, ChevronRight, Star } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Network, Star } from 'lucide-react'
 import { db } from '../lib/firebase'
 import { useAuth } from '../lib/AuthContext'
 import { useProgresso } from '../lib/useProgresso'
@@ -9,9 +9,11 @@ import { useColecao } from '../lib/useColecao'
 import { LIVROS, PLANO, rotulo } from '../lib/plano'
 import { textoCapitulo, traducaoEfetiva } from '../lib/biblia'
 import { buscarDevocional } from '../data/devocionais'
+import { temQuiz } from '../data/quizzes'
 import { dataLonga, somarDias } from '../lib/datas'
 import NotaDeApoio from '../components/NotaDeApoio'
-
+import MapaMental from '../components/MapaMental'
+import Quiz from '../components/Quiz'
 
 interface Fav {
   tipo: 'versiculo' | 'capitulo' | 'dia'
@@ -24,14 +26,12 @@ interface Fav {
 }
 type Favoritos = ReturnType<typeof useColecao<Fav>>
 
-
 const CORES = [
   { id: 'rosa', bg: '#f9dde2' },
   { id: 'ouro', bg: '#f3e5c3' },
   { id: 'verde', bg: '#dcead8' },
   { id: 'azul', bg: '#dbe4f2' },
 ]
-
 
 function TextoBiblico({ traducao, livroIdx, cap, favoritos }: {
   traducao: string; livroIdx: number; cap: number; favoritos: Favoritos
@@ -40,13 +40,12 @@ function TextoBiblico({ traducao, livroIdx, cap, favoritos }: {
   const [erro, setErro] = useState('')
   const [aberto, setAberto] = useState<number | null>(null)
   const [comentario, setComentario] = useState('')
-
+  const [mapaAberto, setMapaAberto] = useState(false)
 
   useEffect(() => {
     setVersos(null); setErro(''); setAberto(null)
     textoCapitulo(traducao, livroIdx, cap).then(setVersos).catch(e => setErro(e.message))
   }, [traducao, livroIdx, cap])
-
 
   const livro = LIVROS[livroIdx]
   const refCap = `${livro.abrev} ${cap}`
@@ -54,19 +53,16 @@ function TextoBiblico({ traducao, livroIdx, cap, favoritos }: {
   const favCap = itens.find(f => f.ref === refCap)
   const mapa = new Map(itens.map(f => [f.ref, f]))
 
-
   function abrirVerso(n: number) {
     if (aberto === n) return setAberto(null)
     setAberto(n)
     setComentario(mapa.get(`${livro.abrev} ${cap}:${n}`)?.comentario ?? '')
   }
 
-
   function favoritarCapitulo() {
     if (favCap) return favoritos.excluir(favCap.id)
     favoritos.adicionar({ tipo: 'capitulo', ref: refCap, rotulo: `${livro.nome} ${cap}`, traducao })
   }
-
 
   function marcarVerso(n: number, cor: string) {
     const ref = `${livro.abrev} ${cap}:${n}`
@@ -82,7 +78,6 @@ function TextoBiblico({ traducao, livroIdx, cap, favoritos }: {
     setAberto(null)
   }
 
-
   return (
     <section>
       <div className="flex items-center justify-between gap-2">
@@ -93,7 +88,6 @@ function TextoBiblico({ traducao, livroIdx, cap, favoritos }: {
       </div>
       {erro && <p className="text-sm text-red-500">{erro}</p>}
       {!versos && !erro && <p className="text-sm text-tinta/50">Carregando…</p>}
-
 
       <div className="mt-2 space-y-1 leading-relaxed">
         {versos?.map((v, i) => {
@@ -109,7 +103,6 @@ function TextoBiblico({ traducao, livroIdx, cap, favoritos }: {
                 <sup className="mr-1 text-xs text-ouro">{n}</sup>{v}
                 {fav?.comentario && <span className="ml-1 text-xs text-blush-500">✎</span>}
               </p>
-
 
               {aberto === n && (
                 <div className="mx-2 mt-1 space-y-2 rounded-xl bg-blush-50 p-3 text-sm">
@@ -140,10 +133,18 @@ function TextoBiblico({ traducao, livroIdx, cap, favoritos }: {
           )
         })}
       </div>
+
+      <button type="button" className="btn-suave mt-4 w-full !py-2 text-sm" onClick={() => setMapaAberto(a => !a)}>
+        <Network size={16} /> {mapaAberto ? 'Fechar mapa mental' : 'Mapa mental deste capítulo'}
+      </button>
+      {mapaAberto && (
+        <div className="mt-3 rounded-2xl bg-blush-50/60 p-3">
+          <MapaMental livroIdx={livroIdx} cap={cap} titulo={`${livro.nome} ${cap}`} />
+        </div>
+      )}
     </section>
   )
 }
-
 
 function AnotacaoDia({ dia }: { dia: number }) {
   const { user } = useAuth()
@@ -152,11 +153,9 @@ function AnotacaoDia({ dia }: { dia: number }) {
   const [estado, setEstado] = useState<'carregando' | 'ok' | 'salvando' | 'erro'>('carregando')
   const timer = useRef<number>(undefined)
 
-
   useEffect(() => {
     getDoc(ref).then(s => { setTexto(s.exists() ? s.data().texto : ''); setEstado('ok') }).catch(() => setEstado('erro'))
   }, [])
-
 
   function aoDigitar(v: string) {
     setTexto(v); setEstado('salvando')
@@ -166,7 +165,6 @@ function AnotacaoDia({ dia }: { dia: number }) {
         .then(() => setEstado('ok')).catch(() => setEstado('erro'))
     }, 800)
   }
-
 
   return (
     <div className="card">
@@ -183,14 +181,12 @@ function AnotacaoDia({ dia }: { dia: number }) {
   )
 }
 
-
 const Secao = ({ titulo, children }: { titulo: string; children: React.ReactNode }) => (
   <section className="space-y-2">
     <h3 className="text-xs font-semibold uppercase tracking-widest text-ouro">{titulo}</h3>
     {children}
   </section>
 )
-
 
 export default function Dia() {
   // todos os hooks ficam aqui em cima, antes de qualquer return
@@ -200,23 +196,20 @@ export default function Dia() {
   const { feitos, alternar } = useProgresso()
   const favoritos = useColecao<Fav>('favoritos')
 
-
   const info = PLANO[dia - 1]
   if (!info) return <Navigate to="/plano" replace />
-
 
   const traducao = traducaoEfetiva(perfil!.traducao)
   const dev = buscarDevocional(info)
   const concluido = feitos.has(dia)
   const caps = Array.from({ length: info.capFim - info.capIni + 1 }, (_, i) => info.capIni + i)
   const favDia = favoritos.itens?.find(f => f.ref === `dia ${dia}`)
-
+  const ultimoDiaDoLivro = info.capFim === LIVROS[info.livroIdx].caps
 
   function favoritarDia() {
     if (favDia) return favoritos.excluir(favDia.id)
     favoritos.adicionar({ tipo: 'dia', ref: `dia ${dia}`, rotulo: `Dia ${dia} · ${dev?.tema ?? rotulo(info)}` })
   }
-
 
   return (
     <div className="space-y-6" key={dia}>
@@ -226,14 +219,12 @@ export default function Dia() {
         <p className="text-sm text-tinta/60">Leitura: {rotulo(info)} · {traducao.toUpperCase()}</p>
       </header>
 
-
       <div className="card space-y-8">
         {caps.map(c => (
           <TextoBiblico key={c} traducao={traducao} livroIdx={info.livroIdx} cap={c} favoritos={favoritos} />
         ))}
         <p className="text-xs text-tinta/50">Toque em um versículo para marcar com cor, favoritar ou comentar.</p>
       </div>
-
 
       {dev ? (
         <div className="card space-y-6">
@@ -262,14 +253,13 @@ export default function Dia() {
         </div>
       )}
 
-
       <AnotacaoDia key={`n${dia}`} dia={dia} />
 
+      {ultimoDiaDoLivro && temQuiz(info.livroIdx) && <Quiz key={info.livroIdx} livroIdx={info.livroIdx} />}
 
       <button onClick={() => alternar(dia)} className={concluido ? 'btn-suave w-full' : 'btn w-full'}>
         <Check size={18} /> {concluido ? 'Concluído — toque para desmarcar' : 'Marcar dia como concluído'}
       </button>
-
 
       <nav className="flex justify-between">
         {dia > 1 ? <Link className="btn-suave" to={`/dia/${dia - 1}`}><ChevronLeft size={16} /> Dia anterior</Link> : <span />}

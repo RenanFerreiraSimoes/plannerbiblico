@@ -6,13 +6,16 @@ import { TEMAS, temaValido } from '../lib/temas'
 import { comprimirFoto } from '../lib/foto'
 import { aparelhoInscrito, ativarLembretes, desativarLembretes, enviarTeste, suportaPush } from '../lib/lembretes'
 import Avatar from '../components/Avatar'
+import ReencontroAdmin from '../components/ReencontroAdmin'
+
 
 function textoDoErro(err: unknown, padrao: string) {
   return err instanceof Error ? err.message : padrao
 }
 
+
 export default function Config() {
-  const { perfil, salvarPerfil, sair, user } = useAuth()
+  const { perfil, salvarPerfil, sair, user, admin } = useAuth()
   const [nome, setNome] = useState(perfil!.nome)
   const [aviso, setAviso] = useState<{ texto: string; ok: boolean } | null>(null)
   const [enviando, setEnviando] = useState(false)
@@ -20,23 +23,28 @@ export default function Config() {
   const [aparelho, setAparelho] = useState<boolean | null>(null) // este aparelho está inscrito?
   const entradaFoto = useRef<HTMLInputElement>(null)
 
+
   const pushOk = suportaPush()
   const bloqueada = pushOk && Notification.permission === 'denied'
   const ligado = !!perfil!.lembreteAtivo
+
 
   useEffect(() => {
     if (!pushOk) return
     aparelhoInscrito().then(setAparelho)
   }, [pushOk])
 
+
   function mostrar(texto: string, ok: boolean) {
     setAviso({ texto, ok })
     setTimeout(() => setAviso(null), ok ? 2500 : 6000)
   }
 
+
   async function salvar(p: Parameters<typeof salvarPerfil>[0]) {
     try { await salvarPerfil(p); mostrar('Salvo ✓', true) } catch { mostrar('Não foi possível salvar.', false) }
   }
+
 
   async function trocarFoto(e: ChangeEvent<HTMLInputElement>) {
     const arquivo = e.target.files?.[0]
@@ -54,6 +62,7 @@ export default function Config() {
     }
   }
 
+
   async function ativar() {
     setOcupado(true)
     try {
@@ -67,6 +76,7 @@ export default function Config() {
       setOcupado(false)
     }
   }
+
 
   async function desativar() {
     setOcupado(true)
@@ -82,6 +92,7 @@ export default function Config() {
     }
   }
 
+
   async function testar() {
     setOcupado(true)
     try {
@@ -94,13 +105,16 @@ export default function Config() {
     }
   }
 
+
   const t = TRADUCOES.find(x => x.id === perfil!.traducao)
   const temaAtual = temaValido(perfil!.tema)
+
 
   return (
     <div className="space-y-6">
       <h1 className="titulo">Ajustes</h1>
       {aviso && <p className={`text-sm ${aviso.ok ? 'text-green-700' : 'text-red-700'}`}>{aviso.texto}</p>}
+
 
       <div className="card flex items-center gap-5">
         <Avatar foto={perfil!.foto} nome={perfil!.nome} tamanho={84} />
@@ -121,6 +135,7 @@ export default function Config() {
         </div>
       </div>
 
+
       <div className="card space-y-3">
         <label className="text-sm text-tinta/70">Nome de exibição</label>
         <div className="flex gap-3">
@@ -128,6 +143,7 @@ export default function Config() {
           <button className="btn" onClick={() => nome.trim() && salvar({ nome: nome.trim() })}>Salvar</button>
         </div>
       </div>
+
 
       <div className="card space-y-4">
         <p className="text-sm text-tinta/70">Cores do aplicativo</p>
@@ -153,6 +169,7 @@ export default function Config() {
         </div>
       </div>
 
+
       <div className="card space-y-3">
         <label className="text-sm text-tinta/70">Tradução bíblica</label>
         <select className="campo" value={perfil!.traducao} onChange={e => salvar({ traducao: e.target.value })}>
@@ -162,15 +179,18 @@ export default function Config() {
         <p className="text-xs text-tinta/50">Só disponibilizamos traduções que podemos usar legalmente.</p>
       </div>
 
+
       <div className="card space-y-3">
         <label className="text-sm text-tinta/70">Data de início do plano</label>
         <input type="date" className="campo" value={perfil!.inicio} onChange={e => e.target.value && salvar({ inicio: e.target.value })} />
         <p className="text-xs text-tinta/50">As datas do plano são só uma sugestão. Você lê no seu ritmo.</p>
       </div>
 
+
       <div className="card space-y-4">
         <label className="text-sm text-tinta/70">Lembrete devocional</label>
         <input type="time" className="campo" value={perfil!.lembrete} onChange={e => salvar({ lembrete: e.target.value })} />
+
 
         {!pushOk ? (
           <p className="text-sm text-tinta/60">Este navegador não aceita notificações. No celular Android, use o Chrome.</p>
@@ -193,6 +213,7 @@ export default function Config() {
               <p className="text-sm text-tinta/60">Receba um aviso todos os dias no horário escolhido.</p>
             )}
 
+
             <div className="flex flex-wrap gap-2">
               {!(ligado && aparelho) ? (
                 <button type="button" className="btn" disabled={ocupado} onClick={ativar}>
@@ -212,11 +233,16 @@ export default function Config() {
           </div>
         )}
 
+
         <p className="text-xs text-tinta/50">
           O horário segue o fuso de Brasília e o aviso pode chegar alguns minutos depois. Se o dia já estiver
           concluído, não enviamos nada. Desativar desliga os lembretes em todos os seus aparelhos.
         </p>
       </div>
+
+
+      {admin && <ReencontroAdmin />}
+
 
       <div className="card flex items-center justify-between">
         <span className="text-sm text-tinta/60">{user!.email}</span>
