@@ -1,18 +1,23 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
-import { Bell, BellOff, Camera, Check, Send, Trash2 } from 'lucide-react'
+import { Bell, BellOff, Camera, Check, Moon, Send, Smartphone, Sun, Trash2 } from 'lucide-react'
 import { useAuth } from '../lib/AuthContext'
 import { TRADUCOES } from '../lib/biblia'
 import { TEMAS, temaValido } from '../lib/temas'
+import { aplicarModo, modoSalvo, type Modo } from '../lib/modo'
 import { comprimirFoto } from '../lib/foto'
 import { aparelhoInscrito, ativarLembretes, desativarLembretes, enviarTeste, suportaPush } from '../lib/lembretes'
 import Avatar from '../components/Avatar'
 import ReencontroAdmin from '../components/ReencontroAdmin'
 
+const MODOS: { id: Modo; nome: string; Icone: typeof Sun }[] = [
+  { id: 'auto', nome: 'Automático', Icone: Smartphone },
+  { id: 'claro', nome: 'Claro', Icone: Sun },
+  { id: 'escuro', nome: 'Escuro', Icone: Moon },
+]
 
 function textoDoErro(err: unknown, padrao: string) {
   return err instanceof Error ? err.message : padrao
 }
-
 
 export default function Config() {
   const { perfil, salvarPerfil, sair, user, admin } = useAuth()
@@ -21,30 +26,31 @@ export default function Config() {
   const [enviando, setEnviando] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const [aparelho, setAparelho] = useState<boolean | null>(null) // este aparelho está inscrito?
+  const [modo, setModo] = useState<Modo>(modoSalvo)
   const entradaFoto = useRef<HTMLInputElement>(null)
-
 
   const pushOk = suportaPush()
   const bloqueada = pushOk && Notification.permission === 'denied'
   const ligado = !!perfil!.lembreteAtivo
-
 
   useEffect(() => {
     if (!pushOk) return
     aparelhoInscrito().then(setAparelho)
   }, [pushOk])
 
-
   function mostrar(texto: string, ok: boolean) {
     setAviso({ texto, ok })
     setTimeout(() => setAviso(null), ok ? 2500 : 6000)
   }
 
-
   async function salvar(p: Parameters<typeof salvarPerfil>[0]) {
     try { await salvarPerfil(p); mostrar('Salvo ✓', true) } catch { mostrar('Não foi possível salvar.', false) }
   }
 
+  function escolherModo(m: Modo) {
+    aplicarModo(m)
+    setModo(m)
+  }
 
   async function trocarFoto(e: ChangeEvent<HTMLInputElement>) {
     const arquivo = e.target.files?.[0]
@@ -62,7 +68,6 @@ export default function Config() {
     }
   }
 
-
   async function ativar() {
     setOcupado(true)
     try {
@@ -76,7 +81,6 @@ export default function Config() {
       setOcupado(false)
     }
   }
-
 
   async function desativar() {
     setOcupado(true)
@@ -92,7 +96,6 @@ export default function Config() {
     }
   }
 
-
   async function testar() {
     setOcupado(true)
     try {
@@ -105,16 +108,13 @@ export default function Config() {
     }
   }
 
-
   const t = TRADUCOES.find(x => x.id === perfil!.traducao)
   const temaAtual = temaValido(perfil!.tema)
-
 
   return (
     <div className="space-y-6">
       <h1 className="titulo">Ajustes</h1>
       {aviso && <p className={`text-sm ${aviso.ok ? 'text-green-700' : 'text-red-700'}`}>{aviso.texto}</p>}
-
 
       <div className="card flex items-center gap-5">
         <Avatar foto={perfil!.foto} nome={perfil!.nome} tamanho={84} />
@@ -135,7 +135,6 @@ export default function Config() {
         </div>
       </div>
 
-
       <div className="card space-y-3">
         <label className="text-sm text-tinta/70">Nome de exibição</label>
         <div className="flex gap-3">
@@ -144,6 +143,30 @@ export default function Config() {
         </div>
       </div>
 
+      <div className="card space-y-4">
+        <p className="text-sm text-tinta/70">Claro ou escuro</p>
+        <div className="grid grid-cols-3 gap-3">
+          {MODOS.map(({ id, nome: rotuloModo, Icone }) => {
+            const escolhido = modo === id
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => escolherModo(id)}
+                aria-pressed={escolhido}
+                className={`flex flex-col items-center gap-2 rounded-2xl border p-3 text-xs transition ${
+                  escolhido ? 'border-ouro bg-blush-50 font-medium text-tinta' : 'border-blush-100 bg-white text-tinta/70 hover:bg-blush-50'}`}
+              >
+                <Icone size={20} strokeWidth={1.6} className="text-ouro" />
+                {rotuloModo}
+              </button>
+            )
+          })}
+        </div>
+        <p className="text-xs text-tinta/50">
+          No modo automático, o aplicativo acompanha o celular. Esta escolha vale só para este aparelho.
+        </p>
+      </div>
 
       <div className="card space-y-4">
         <p className="text-sm text-tinta/70">Cores do aplicativo</p>
@@ -169,7 +192,6 @@ export default function Config() {
         </div>
       </div>
 
-
       <div className="card space-y-3">
         <label className="text-sm text-tinta/70">Tradução bíblica</label>
         <select className="campo" value={perfil!.traducao} onChange={e => salvar({ traducao: e.target.value })}>
@@ -179,18 +201,15 @@ export default function Config() {
         <p className="text-xs text-tinta/50">Só disponibilizamos traduções que podemos usar legalmente.</p>
       </div>
 
-
       <div className="card space-y-3">
         <label className="text-sm text-tinta/70">Data de início do plano</label>
         <input type="date" className="campo" value={perfil!.inicio} onChange={e => e.target.value && salvar({ inicio: e.target.value })} />
         <p className="text-xs text-tinta/50">As datas do plano são só uma sugestão. Você lê no seu ritmo.</p>
       </div>
 
-
       <div className="card space-y-4">
         <label className="text-sm text-tinta/70">Lembrete devocional</label>
         <input type="time" className="campo" value={perfil!.lembrete} onChange={e => salvar({ lembrete: e.target.value })} />
-
 
         {!pushOk ? (
           <p className="text-sm text-tinta/60">Este navegador não aceita notificações. No celular Android, use o Chrome.</p>
@@ -213,7 +232,6 @@ export default function Config() {
               <p className="text-sm text-tinta/60">Receba um aviso todos os dias no horário escolhido.</p>
             )}
 
-
             <div className="flex flex-wrap gap-2">
               {!(ligado && aparelho) ? (
                 <button type="button" className="btn" disabled={ocupado} onClick={ativar}>
@@ -233,16 +251,13 @@ export default function Config() {
           </div>
         )}
 
-
         <p className="text-xs text-tinta/50">
           O horário segue o fuso de Brasília e o aviso pode chegar alguns minutos depois. Se o dia já estiver
           concluído, não enviamos nada. Desativar desliga os lembretes em todos os seus aparelhos.
         </p>
       </div>
 
-
       {admin && <ReencontroAdmin />}
-
 
       <div className="card flex items-center justify-between">
         <span className="text-sm text-tinta/60">{user!.email}</span>

@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { useAuth } from '../lib/AuthContext'
 import { Ramo } from '../components/Ramo'
+import { forcarClaro } from '../lib/modo'
 
 const msgs: Record<string, string> = {
   'auth/invalid-credential': 'E-mail ou senha incorretos.',
@@ -233,6 +234,7 @@ function Titulo() {
 
 export default function Login() {
   const { entrar, cadastrar, recuperar } = useAuth()
+  useEffect(() => forcarClaro(), [])
   const [modo, setModo] = useState<'entrar' | 'cadastrar' | 'recuperar'>('entrar')
   const [nome, setNome] = useState('')
   const [email, setEmail] = useState('')

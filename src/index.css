@@ -106,3 +106,110 @@ body {
 
 .fade-in { animation: fade .5s ease both; }
 @keyframes fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* =====================================================================
+   MODO NOTURNO  (html[data-modo='escuro'])
+   ===================================================================== */
+
+/* Rosé (padrão) */
+html[data-modo='escuro'] {
+  color-scheme: dark;
+  --color-marfim: #1f1816;
+  --color-blush-50: #2a2120;
+  --color-blush-100: #342927;
+  --color-blush-200: #463836;
+  --color-blush-300: #6b504c;
+  --color-blush-400: #b07d76;
+  --color-blush-500: #bd7770;
+  --color-blush-600: #e8b4ac;
+  --color-nude: #2e2523;
+  --color-ouro: #d0a96b;
+  --color-tinta: #f0e4df;
+  --superficie: color-mix(in srgb, var(--color-marfim) 55%, var(--color-blush-50));
+}
+html[data-modo='escuro'][data-tema='lavanda'] {
+  --color-marfim: #1b1822;
+  --color-blush-50: #25212f;
+  --color-blush-100: #2f2a3c;
+  --color-blush-200: #403a52;
+  --color-blush-300: #5d5478;
+  --color-blush-400: #9a86c4;
+  --color-blush-500: #8c74bb;
+  --color-blush-600: #cdbdf0;
+  --color-nude: #28232f;
+  --color-tinta: #ece7f5;
+}
+html[data-modo='escuro'][data-tema='salvia'] {
+  --color-marfim: #171d19;
+  --color-blush-50: #202823;
+  --color-blush-100: #29332c;
+  --color-blush-200: #394639;
+  --color-blush-300: #526a54;
+  --color-blush-400: #7fa682;
+  --color-blush-500: #5a885e;
+  --color-blush-600: #b5d6b6;
+  --color-nude: #232b25;
+  --color-tinta: #e6efe8;
+}
+html[data-modo='escuro'][data-tema='ceu'] {
+  --color-marfim: #151b21;
+  --color-blush-50: #1d252d;
+  --color-blush-100: #263039;
+  --color-blush-200: #34414d;
+  --color-blush-300: #4b6376;
+  --color-blush-400: #6f9bc0;
+  --color-blush-500: #4f80ab;
+  --color-blush-600: #a9cdea;
+  --color-nude: #212a32;
+  --color-tinta: #e4edf4;
+}
+html[data-modo='escuro'][data-tema='cappuccino'] {
+  --color-marfim: #1c1814;
+  --color-blush-50: #262019;
+  --color-blush-100: #302920;
+  --color-blush-200: #43392d;
+  --color-blush-300: #65563f;
+  --color-blush-400: #b08f68;
+  --color-blush-500: #a07c55;
+  --color-blush-600: #e2c7a3;
+  --color-nude: #2a231c;
+  --color-ouro: #d4b06a;
+  --color-tinta: #f0e6da;
+}
+
+/* superfícies que eram brancas */
+html[data-modo='escuro'] [class*='bg-white'],
+html[data-modo='escuro'] .card,
+html[data-modo='escuro'] .campo,
+html[data-modo='escuro'] .campo-mini,
+html[data-modo='escuro'] .btn-suave {
+  background-color: var(--superficie);
+}
+html[data-modo='escuro'] button[class*='bg-white']:hover,
+html[data-modo='escuro'] a[class*='bg-white']:hover,
+html[data-modo='escuro'] button.card:hover,
+html[data-modo='escuro'] a.card:hover,
+html[data-modo='escuro'] .btn-suave:hover {
+  background-color: var(--color-blush-100);
+}
+html[data-modo='escuro'] .card { box-shadow: 0 8px 30px rgba(0, 0, 0, 0.28); }
+
+/* botões e rótulos com fundo de cor forte */
+html[data-modo='escuro'] .btn:hover { background-color: var(--color-blush-500); filter: brightness(1.12); }
+html[data-modo='escuro'] .bg-blush-600 { background-color: var(--color-blush-500); }
+html[data-modo='escuro'] .bg-tinta { background-color: #3d3330; border: 1px solid var(--color-blush-200); }
+
+/* marca-texto da Bíblia e destaque da pesquisa */
+html[data-modo='escuro'] .bg-amber-100 { background-color: rgba(251, 191, 36, 0.24); }
+html[data-modo='escuro'] .bg-pink-100 { background-color: rgba(244, 114, 182, 0.24); }
+html[data-modo='escuro'] .bg-emerald-100 { background-color: rgba(52, 211, 153, 0.22); }
+html[data-modo='escuro'] .bg-sky-100 { background-color: rgba(56, 189, 248, 0.22); }
+html[data-modo='escuro'] .bg-amber-200 { background-color: rgba(251, 191, 36, 0.42); }
+
+/* avisos de erro e de sucesso */
+html[data-modo='escuro'] [class*='text-red-'] { color: #f4a1a1; }
+html[data-modo='escuro'] [class*='text-green-'] { color: #8fdcab; }
+html[data-modo='escuro'] [class*='bg-green-'] { background-color: rgba(52, 211, 153, 0.16); }
+html[data-modo='escuro'] [class*='bg-red-'] { background-color: rgba(248, 113, 113, 0.16); }
+html[data-modo='escuro'] [class*='border-green-'] { border-color: rgba(52, 211, 153, 0.35); }
+html[data-modo='escuro'] [class*='border-red-'] { border-color: rgba(248, 113, 113, 0.35); }

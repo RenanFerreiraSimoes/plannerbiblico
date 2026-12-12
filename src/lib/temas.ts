@@ -1,3 +1,5 @@
+import './modo'
+
 export interface Tema {
   id: string
   nome: string

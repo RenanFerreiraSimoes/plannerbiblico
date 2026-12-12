@@ -68,6 +68,7 @@ export default function Perguntar() {
   const [pergunta, setPergunta] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState('')
+  const [detalhe, setDetalhe] = useState('')
   const fim = useRef<HTMLDivElement>(null)
 
   // "aberto" na lista: ao abrir, relê o capítulo atual da Bíblia
@@ -76,7 +77,7 @@ export default function Perguntar() {
   const chave = ctx?.rotulo ?? ''
 
   // trocou de passagem: começa uma conversa nova
-  useEffect(() => { setMsgs([]); setErro('') }, [chave])
+  useEffect(() => { setMsgs([]); setErro(''); setDetalhe('') }, [chave])
 
   useEffect(() => { fim.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }) }, [msgs, enviando, aberto])
 
@@ -92,7 +93,7 @@ export default function Perguntar() {
   async function enviar(texto: string) {
     const p = texto.trim()
     if (p.length < 2 || enviando) return
-    setErro('')
+    setErro(''); setDetalhe('')
     setEnviando(true)
     const historico = msgs.slice(-6)
     setMsgs(m => [...m, { papel: 'user', texto: p }])
@@ -107,20 +108,24 @@ export default function Perguntar() {
       })
       let dados: any = null
       try { dados = await res.json() } catch { /* não era JSON */ }
-      if (!dados) throw new Error('sem-funcao')
+      if (!dados) throw new Error(res.status >= 500 ? `servidor-${res.status}` : 'sem-funcao')
       if (!res.ok || !dados.resposta) {
         setMsgs(m => m.slice(0, -1))
         setPergunta(p)
         setErro(dados.erro ?? 'Não foi possível responder agora.')
+        if (typeof dados.detalhe === 'string') setDetalhe(dados.detalhe)
       } else {
         setMsgs(m => [...m, { papel: 'model', texto: dados.resposta }])
       }
     } catch (e: any) {
       setMsgs(m => m.slice(0, -1))
       setPergunta(p)
-      setErro(e?.message === 'sem-funcao'
-        ? 'O assistente só funciona no site publicado, não no teste local.'
-        : 'Sem conexão. Verifique a internet e tente de novo.')
+      const msg = String(e?.message ?? '')
+      if (msg === 'sem-funcao') setErro('O assistente só funciona no site publicado, não no teste local.')
+      else if (msg.startsWith('servidor-')) {
+        setErro('O servidor demorou demais para responder. Tente de novo.')
+        setDetalhe(`A Netlify devolveu o código ${msg.slice(9)} sem mensagem (provavelmente passou de 10 s).`)
+      } else setErro('Sem conexão. Verifique a internet e tente de novo.')
     } finally {
       setEnviando(false)
     }
@@ -148,7 +153,7 @@ export default function Perguntar() {
               </div>
               <div className="flex items-center gap-1">
                 {msgs.length > 0 && (
-                  <button onClick={() => { setMsgs([]); setErro('') }} aria-label="Limpar conversa"
+                  <button onClick={() => { setMsgs([]); setErro(''); setDetalhe('') }} aria-label="Limpar conversa"
                     className="rounded-full p-2 text-tinta/50 hover:bg-blush-50"><Trash2 size={18} /></button>
                 )}
                 <button onClick={() => setAberto(false)} aria-label="Fechar"
@@ -184,6 +189,7 @@ export default function Perguntar() {
 
               {enviando && <p className="text-sm italic text-tinta/50">Pensando com carinho…</p>}
               {erro && <p className="text-sm text-red-500">{erro}</p>}
+              {detalhe && <p className="break-words text-[11px] leading-snug text-tinta/50">Detalhe técnico: {detalhe}</p>}
               <div ref={fim} />
             </div>
 
