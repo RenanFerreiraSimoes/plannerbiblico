@@ -18,8 +18,15 @@ function contextoDa(pathname: string, search: string, inicio?: string): Contexto
 
   if (pathname.startsWith('/biblia')) {
     const p = new URLSearchParams(search)
-    const l = Number(p.get('l')), c = Number(p.get('c'))
-    if (p.has('l') && p.has('c') && LIVROS[l] && c >= 1 && c <= LIVROS[l].caps) {
+    let l = Number(p.get('l')), c = Number(p.get('c'))
+    // sem ?l=&c= no endereço, usa o capítulo que a Bíblia guardou como aberto
+    if (!p.has('l') || !p.has('c')) {
+      try {
+        const s = JSON.parse(localStorage.getItem('biblia-pos') || '')
+        l = Number(s.l); c = Number(s.c)
+      } catch { return null }
+    }
+    if (Number.isInteger(l) && LIVROS[l] && Number.isInteger(c) && c >= 1 && c <= LIVROS[l].caps) {
       return { rotulo: `${LIVROS[l].nome} ${c}`, livroIdx: l, capIni: c, capFim: c }
     }
   }
@@ -61,10 +68,11 @@ export default function Perguntar() {
   const [pergunta, setPergunta] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState('')
-  const [restantes, setRestantes] = useState<number | null>(null)
   const fim = useRef<HTMLDivElement>(null)
 
-  const ctx = useMemo(() => contextoDa(pathname, search, perfil?.inicio), [pathname, search, perfil?.inicio])
+  // "aberto" na lista: ao abrir, relê o capítulo atual da Bíblia
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const ctx = useMemo(() => contextoDa(pathname, search, perfil?.inicio), [pathname, search, perfil?.inicio, aberto])
   const chave = ctx?.rotulo ?? ''
 
   // trocou de passagem: começa uma conversa nova
@@ -100,7 +108,6 @@ export default function Perguntar() {
       let dados: any = null
       try { dados = await res.json() } catch { /* não era JSON */ }
       if (!dados) throw new Error('sem-funcao')
-      if (typeof dados.restantes === 'number') setRestantes(dados.restantes)
       if (!res.ok || !dados.resposta) {
         setMsgs(m => m.slice(0, -1))
         setPergunta(p)
@@ -189,11 +196,6 @@ export default function Perguntar() {
                   <Send size={18} />
                 </button>
               </div>
-              {restantes !== null && (
-                <p className="mt-1.5 text-right text-[11px] text-tinta/50">
-                  {restantes === 1 ? 'Resta 1 pergunta hoje' : `Restam ${restantes} perguntas hoje`}
-                </p>
-              )}
             </form>
           </div>
         </div>,
