@@ -1,6 +1,7 @@
 import { Link, Outlet, useLocation, useParams } from 'react-router-dom'
 import { Home, BookOpen, BookMarked, ListChecks, Mail, Settings, Pencil, Heart, Menu, Send, CalendarDays, Star, Footprints, Library } from 'lucide-react'
 import { Ramo } from './Ramo'
+import Perguntar from './Perguntar'
 import { useAuth } from '../lib/AuthContext'
 import { numeroDiaHoje } from '../pages/Hoje'
 
@@ -83,6 +84,9 @@ export default function Layout() {
           </Link>
         ))}
       </nav>
+
+      {/* assistente de dúvidas (botão flutuante nas telas de dia e da Bíblia) */}
+      <Perguntar />
     </div>
   )
 }
