@@ -4,7 +4,6 @@ import { Search, Trash2 } from 'lucide-react'
 import { useColecao, ms } from '../lib/useColecao'
 import { LIVROS } from '../lib/plano'
 
-
 interface Favorito {
   tipo: 'versiculo' | 'capitulo' | 'dia'
   ref: string
@@ -16,14 +15,14 @@ interface Favorito {
   criadoEm?: unknown
 }
 
-
 const CORES: Record<string, string> = {
   rosa: '#f9dde2', ouro: '#f3e5c3', amarelo: '#fdf0c4', verde: '#dcead8', azul: '#dbe4f2',
 }
 
+// texto escuro fixo para ficar legível sobre o marca-texto, inclusive no modo escuro
+const TEXTO_SOBRE_COR = '#3a3234'
 
 const TIPOS = [['', 'Todos'], ['versiculo', 'Versículos'], ['capitulo', 'Capítulos'], ['dia', 'Devocionais']] as const
-
 
 // versículos e capítulos abrem na tela da Bíblia; devocionais abrem o dia do plano
 function destino(f: Favorito) {
@@ -37,12 +36,10 @@ function destino(f: Favorito) {
   return `/biblia?${p.toString()}`
 }
 
-
 export default function Favoritos() {
   const { itens, excluir } = useColecao<Favorito>('favoritos')
   const [busca, setBusca] = useState('')
   const [tipo, setTipo] = useState('')
-
 
   const lista = useMemo(() => {
     const q = busca.trim().toLowerCase()
@@ -52,17 +49,14 @@ export default function Favoritos() {
       .sort((a, b) => ms(b.criadoEm) - ms(a.criadoEm))
   }, [itens, busca, tipo])
 
-
   return (
     <div className="space-y-6">
       <h1 className="titulo">Meus favoritos</h1>
-
 
       <div className="relative">
         <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-tinta/40" />
         <input className="campo pl-11" placeholder="Pesquisar nos favoritos…" value={busca} onChange={e => setBusca(e.target.value)} />
       </div>
-
 
       <div className="flex flex-wrap gap-2">
         {TIPOS.map(([id, nome]) => (
@@ -73,7 +67,6 @@ export default function Favoritos() {
         ))}
       </div>
 
-
       {itens === null && <p className="text-tinta/50">Carregando…</p>}
       {itens !== null && lista.length === 0 && (
         <div className="card text-center text-tinta/70">
@@ -81,30 +74,35 @@ export default function Favoritos() {
         </div>
       )}
 
-
-      {lista.map(f => (
-        <article key={f.id} className="card space-y-2">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <span className="rounded-full bg-blush-100 px-3 py-1 text-xs text-blush-600">{f.rotulo}</span>
-              {f.traducao && <span className="ml-2 text-xs text-tinta/50">{f.traducao.toUpperCase()}</span>}
+      {lista.map(f => {
+        const corDeFundo = CORES[f.cor ?? '']
+        return (
+          <article key={f.id} className="card space-y-2">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span className="rounded-full bg-blush-100 px-3 py-1 text-xs text-blush-600">{f.rotulo}</span>
+                {f.traducao && <span className="ml-2 text-xs text-tinta/50">{f.traducao.toUpperCase()}</span>}
+              </div>
+              <button className="text-tinta/40 hover:text-red-400" aria-label="Remover"
+                onClick={() => confirm('Remover dos favoritos?') && excluir(f.id)}>
+                <Trash2 size={16} />
+              </button>
             </div>
-            <button className="text-tinta/40 hover:text-red-400" aria-label="Remover"
-              onClick={() => confirm('Remover dos favoritos?') && excluir(f.id)}>
-              <Trash2 size={16} />
-            </button>
-          </div>
-          {f.trecho && (
-            <p className="rounded-xl px-3 py-2 italic" style={{ backgroundColor: CORES[f.cor ?? ''] ?? 'transparent' }}>
-              “{f.trecho}”
-            </p>
-          )}
-          {f.comentario && <p className="text-sm text-tinta/70">✎ {f.comentario}</p>}
-          <Link to={destino(f)} className="inline-block text-xs text-ouro underline">
-            {f.tipo === 'dia' ? 'Abrir devocional' : 'Abrir na Bíblia'}
-          </Link>
-        </article>
-      ))}
+            {f.trecho && (
+              <p
+                className="rounded-xl px-3 py-2 italic"
+                style={corDeFundo ? { backgroundColor: corDeFundo, color: TEXTO_SOBRE_COR } : undefined}
+              >
+                “{f.trecho}”
+              </p>
+            )}
+            {f.comentario && <p className="text-sm text-tinta/70">✎ {f.comentario}</p>}
+            <Link to={destino(f)} className="inline-block text-xs text-ouro underline">
+              {f.tipo === 'dia' ? 'Abrir devocional' : 'Abrir na Bíblia'}
+            </Link>
+          </article>
+        )
+      })}
     </div>
   )
 }
