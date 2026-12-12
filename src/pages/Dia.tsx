@@ -8,6 +8,7 @@ import { useProgresso } from '../lib/useProgresso'
 import { useColecao } from '../lib/useColecao'
 import { LIVROS, PLANO, rotulo } from '../lib/plano'
 import { textoCapitulo, traducaoEfetiva } from '../lib/biblia'
+import { NOTA_CATEGORIAS } from '../lib/categorias'
 import { buscarDevocional } from '../data/devocionais'
 import { temQuiz } from '../data/quizzes'
 import { dataLonga, somarDias } from '../lib/datas'
@@ -32,6 +33,12 @@ const CORES = [
   { id: 'verde', bg: '#dcead8' },
   { id: 'azul', bg: '#dbe4f2' },
 ]
+
+// Categorias de anotação: as mesmas do Diário
+const nomeCategoria = (c: unknown): string =>
+  typeof c === 'string' ? c : String((c as { nome?: string; id?: string } | null)?.nome ?? (c as { id?: string } | null)?.id ?? '')
+const listaBruta: unknown = NOTA_CATEGORIAS
+const CATEGORIAS: string[] = Array.isArray(listaBruta) ? listaBruta.map(nomeCategoria).filter(Boolean) : []
 
 function TextoBiblico({ traducao, livroIdx, cap, favoritos }: {
   traducao: string; livroIdx: number; cap: number; favoritos: Favoritos
@@ -150,20 +157,38 @@ function AnotacaoDia({ dia }: { dia: number }) {
   const { user } = useAuth()
   const ref = doc(db, 'users', user!.uid, 'notas', `dia-${dia}`)
   const [texto, setTexto] = useState('')
+  const [categoria, setCategoria] = useState('')
   const [estado, setEstado] = useState<'carregando' | 'ok' | 'salvando' | 'erro'>('carregando')
   const timer = useRef<number>(undefined)
 
   useEffect(() => {
-    getDoc(ref).then(s => { setTexto(s.exists() ? s.data().texto : ''); setEstado('ok') }).catch(() => setEstado('erro'))
+    getDoc(ref)
+      .then(s => {
+        setTexto(s.exists() ? s.data().texto ?? '' : '')
+        setCategoria(s.exists() ? s.data().categoria ?? '' : '')
+        setEstado('ok')
+      })
+      .catch(() => setEstado('erro'))
   }, [])
 
-  function aoDigitar(v: string) {
-    setTexto(v); setEstado('salvando')
+  function agendar(t: string, c: string) {
+    setEstado('salvando')
     clearTimeout(timer.current)
     timer.current = window.setTimeout(() => {
-      setDoc(ref, { texto: v, dia, atualizadoEm: serverTimestamp() }, { merge: true })
+      setDoc(ref, { texto: t, categoria: c, dia, atualizadoEm: serverTimestamp() }, { merge: true })
         .then(() => setEstado('ok')).catch(() => setEstado('erro'))
     }, 800)
+  }
+
+  function aoDigitar(v: string) {
+    setTexto(v)
+    agendar(v, categoria)
+  }
+
+  function escolher(c: string) {
+    const nova = categoria === c ? '' : c
+    setCategoria(nova)
+    if (texto.trim()) agendar(texto, nova)
   }
 
   return (
@@ -174,6 +199,22 @@ function AnotacaoDia({ dia }: { dia: number }) {
           {estado === 'salvando' ? 'Salvando…' : estado === 'erro' ? 'Erro ao salvar' : estado === 'ok' ? 'Salvo ✓' : ''}
         </span>
       </div>
+
+      {CATEGORIAS.length > 0 && (
+        <div className="mt-3">
+          <p className="text-xs text-tinta/60">Que tipo de anotação é esta? (opcional)</p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {CATEGORIAS.map(c => (
+              <button key={c} type="button" onClick={() => escolher(c)} aria-pressed={categoria === c}
+                className={`rounded-full border px-3 py-1.5 text-xs transition ${
+                  categoria === c ? 'border-ouro bg-blush-50 font-medium text-tinta' : 'border-blush-100 bg-white text-tinta/70 hover:bg-blush-50'}`}>
+                {c}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <textarea className="campo mt-3 min-h-40" disabled={estado === 'carregando'} value={texto}
         onChange={e => aoDigitar(e.target.value)}
         placeholder="O que Deus falou ao seu coração hoje? O que você aprendeu e quer colocar em prática?" />

@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore'
+import { deleteDoc, doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore'
 import { Plus, X } from 'lucide-react'
 import { db } from '../lib/firebase'
 import { useAuth } from '../lib/AuthContext'
+import { LIVROS } from '../lib/plano'
+import { mapaPronto, type ModeloMapa } from '../data/mapas'
 
 interface Filho { id: string; texto: string }
 interface Galho { id: string; texto: string; cor: string; filhos: Filho[] }
 interface Mapa { centro: string; galhos: Galho[] }
+type Origem = 'modelo' | 'proprio' | 'vazio'
 
 const CORES = ['#c9708a', '#c9a24a', '#6f9d6a', '#5f87bf', '#9577b8', '#d17f4f']
 const GUIA = ['Quem aparece?', 'O que acontece?', 'Onde e quando?', 'O que aprendo sobre Deus?', 'O que vou colocar em prática?']
@@ -16,10 +19,24 @@ const MAX_FILHOS = 8
 const novoId = () => Math.random().toString(36).slice(2, 9)
 const criarGalho = (texto: string, i: number): Galho => ({ id: novoId(), texto, cor: CORES[i % CORES.length], filhos: [] })
 
+function doModelo(m: ModeloMapa): Mapa {
+  return {
+    centro: m.c,
+    galhos: m.g.map(([texto, filhos], i) => ({
+      id: `m${i}`,
+      texto,
+      cor: CORES[i % CORES.length],
+      filhos: filhos.map((t, j) => ({ id: `m${i}-${j}`, texto: t })),
+    })),
+  }
+}
+
 export default function MapaMental({ livroIdx, cap, titulo }: { livroIdx: number; cap: number; titulo: string }) {
   const { user } = useAuth()
   const chave = `${livroIdx}-${cap}`
+  const modelo = mapaPronto(LIVROS[livroIdx].abrev, cap)
   const [mapa, setMapa] = useState<Mapa | null>(null)
+  const [origem, setOrigem] = useState<Origem>('vazio')
   const [estado, setEstado] = useState<'carregando' | 'ok' | 'salvando' | 'erro'>('carregando')
   const [editando, setEditando] = useState(false)
   const timer = useRef<number>(undefined)
@@ -27,14 +44,29 @@ export default function MapaMental({ livroIdx, cap, titulo }: { livroIdx: number
   const refDoc = () => doc(db, 'users', user!.uid, 'mapas', chave)
 
   useEffect(() => {
+    let vivo = true
+    setMapa(null); setEditando(false); setEstado('carregando')
     getDoc(refDoc())
       .then(s => {
+        if (!vivo) return
         const d = s.data()
-        setMapa({ centro: d?.centro ?? '', galhos: d?.galhos ?? [] })
+        const galhos = (d?.galhos ?? []) as Galho[]
+        if (galhos.length > 0) {
+          setMapa({ centro: d?.centro ?? '', galhos }); setOrigem('proprio')
+        } else if (modelo) {
+          setMapa(doModelo(modelo)); setOrigem('modelo')
+        } else {
+          setMapa({ centro: d?.centro ?? '', galhos: [] }); setOrigem('vazio')
+        }
         setEstado('ok')
       })
-      .catch(() => setEstado('erro'))
-  }, [chave])
+      .catch(() => {
+        if (!vivo) return
+        if (modelo) { setMapa(doModelo(modelo)); setOrigem('modelo'); setEstado('ok') }
+        else setEstado('erro')
+      })
+    return () => { vivo = false }
+  }, [chave]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!mapa) {
     return <p className="text-sm text-tinta/60">{estado === 'erro' ? 'Não foi possível carregar o mapa.' : 'Carregando…'}</p>
@@ -42,6 +74,7 @@ export default function MapaMental({ livroIdx, cap, titulo }: { livroIdx: number
 
   function mudar(novo: Mapa) {
     setMapa(novo)
+    setOrigem('proprio')
     setEstado('salvando')
     clearTimeout(timer.current)
     timer.current = window.setTimeout(() => {
@@ -49,6 +82,22 @@ export default function MapaMental({ livroIdx, cap, titulo }: { livroIdx: number
         .then(() => setEstado('ok'))
         .catch(() => setEstado('erro'))
     }, 800)
+  }
+
+  function personalizar() {
+    setOrigem('proprio')
+    setEditando(true)
+  }
+
+  function voltarAoOriginal() {
+    if (!modelo) return
+    if (!window.confirm('Voltar ao mapa original? As suas mudanças neste capítulo serão apagadas.')) return
+    clearTimeout(timer.current)
+    setEstado('salvando')
+    deleteDoc(refDoc()).then(() => setEstado('ok')).catch(() => setEstado('erro'))
+    setMapa(doModelo(modelo))
+    setOrigem('modelo')
+    setEditando(false)
   }
 
   const m = mapa
@@ -83,19 +132,29 @@ export default function MapaMental({ livroIdx, cap, titulo }: { livroIdx: number
 
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-tinta/50">{status}</span>
-        {!vazio || editando ? (
-          <button type="button" className="btn-suave !py-1.5 text-xs" onClick={() => setEditando(e => !e)}>
-            {editando ? 'Concluir' : 'Editar'}
-          </button>
-        ) : null}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs text-tinta/50">
+          {origem === 'modelo' ? 'Mapa pronto para estudar este capítulo' : status}
+        </span>
+        <div className="flex gap-2">
+          {origem === 'proprio' && modelo && !editando && (
+            <button type="button" className="btn-suave !py-1.5 text-xs" onClick={voltarAoOriginal}>Mapa original</button>
+          )}
+          {origem === 'modelo' ? (
+            <button type="button" className="btn-suave !py-1.5 text-xs" onClick={personalizar}>Personalizar</button>
+          ) : !vazio || editando ? (
+            <button type="button" className="btn-suave !py-1.5 text-xs" onClick={() => setEditando(e => !e)}>
+              {editando ? 'Concluir' : 'Editar'}
+            </button>
+          ) : null}
+        </div>
       </div>
 
       {vazio && !editando ? (
         <div className="space-y-3 py-4 text-center">
           <p className="text-sm text-tinta/70">
-            Você ainda não fez o mapa mental deste capítulo. Ele ajuda a organizar o que você leu e a lembrar depois.
+            O mapa pronto deste capítulo ainda está sendo preparado. Enquanto isso, você pode montar o seu:
+            ele ajuda a organizar o que você leu e a lembrar depois.
           </p>
           <div className="flex flex-wrap justify-center gap-2">
             <button type="button" className="btn" onClick={comecarGuia}>Começar com perguntas-guia</button>
@@ -106,12 +165,12 @@ export default function MapaMental({ livroIdx, cap, titulo }: { livroIdx: number
         <div className="overflow-x-auto pb-2">
           <div className="flex min-w-max items-center py-1">
             {/* centro */}
-            <div className="w-32 shrink-0 rounded-2xl bg-blush-600 p-3 text-center text-white shadow">
+            <div className="w-36 shrink-0 rounded-2xl bg-blush-600 p-3 text-center text-white shadow">
               <p className="font-display text-lg leading-tight">{titulo}</p>
               {editando ? (
                 <textarea
-                  rows={2}
-                  maxLength={80}
+                  rows={3}
+                  maxLength={100}
                   value={m.centro}
                   onChange={e => mudar({ ...m, centro: e.target.value })}
                   placeholder="Ideia central"
@@ -129,7 +188,7 @@ export default function MapaMental({ livroIdx, cap, titulo }: { livroIdx: number
                   {galhos.map(g => (
                     <div key={g.id} className="flex items-center">
                       <div className="h-0.5 w-5 shrink-0" style={{ background: g.cor }} />
-                      <div className="w-36 shrink-0 space-y-1.5">
+                      <div className="w-40 shrink-0 space-y-1.5">
                         {editando ? (
                           <textarea
                             rows={2}
@@ -180,10 +239,10 @@ export default function MapaMental({ livroIdx, cap, titulo }: { livroIdx: number
                                   <div className="flex items-center gap-1">
                                     <input
                                       value={f.texto}
-                                      maxLength={80}
+                                      maxLength={100}
                                       placeholder="Ideia"
                                       onChange={e => mudarFilho(g.id, f.id, e.target.value)}
-                                      className="w-40 rounded-lg border bg-white px-2 py-1 text-xs outline-none"
+                                      className="w-48 rounded-lg border bg-white px-2 py-1 text-xs outline-none"
                                       style={{ borderColor: g.cor }}
                                     />
                                     <button type="button" aria-label="Remover ideia" className="text-tinta/40" onClick={() => removerFilho(g.id, f.id)}>
@@ -191,7 +250,7 @@ export default function MapaMental({ livroIdx, cap, titulo }: { livroIdx: number
                                     </button>
                                   </div>
                                 ) : (
-                                  <div className="w-44 break-words rounded-lg border bg-white px-2 py-1 text-xs" style={{ borderColor: g.cor }}>
+                                  <div className="w-56 break-words rounded-lg border bg-white px-2 py-1 text-xs" style={{ borderColor: g.cor }}>
                                     {f.texto || '…'}
                                   </div>
                                 )}
